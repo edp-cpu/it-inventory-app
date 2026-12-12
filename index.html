@@ -276,7 +276,14 @@ function exportCSV(){
  link.click();
  URL.revokeObjectURL(url);
 }
+window.addEventListener('message', function(event) {
+  if (event.origin !== 'https://edp-cpu.github.io') return;
 
+  if (event.data && event.data.type === 'IT_BARCODE_SCANNED') {
+    document.getElementById('barcode').value = event.data.code;
+    alert('Barcode scan ho gaya!');
+  }
+});
 render();
 </script>
 </body>
