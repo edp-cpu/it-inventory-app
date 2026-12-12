@@ -52,11 +52,19 @@ async function startScanner(){
     await scanner.start(
       {facingMode:'environment'},
       {fps:10,qrbox:{width:250,height:150},formatsToSupport:formats},
-      async code=>{
-        document.getElementById('result').value=code;
-        status.textContent='Barcode scanned successfully!';
-        await stopScanner();
-      }
+     async code=>{
+  document.getElementById('result').value=code;
+  status.textContent='Barcode scanned successfully!';
+
+  if(window.opener){
+    window.opener.postMessage({
+      type:'IT_BARCODE_SCANNED',
+      code:code
+    }, '*');
+  }
+
+  await stopScanner();
+}
     );
     running=true;
     status.textContent='Barcode ko camera ke saamne laayein.';
