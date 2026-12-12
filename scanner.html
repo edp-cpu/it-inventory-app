@@ -56,12 +56,15 @@ async function startScanner(){
   document.getElementById('result').value=code;
   status.textContent='Barcode scanned successfully!';
 
-  if(window.opener){
-    window.opener.postMessage({
-      type:'IT_BARCODE_SCANNED',
-      code:code
-    }, '*');
-  }
+ if(window.opener){
+  const target = new URLSearchParams(window.location.search).get('target') || 'barcode';
+
+  window.opener.postMessage({
+    type: 'IT_BARCODE_SCANNED',
+    code: code,
+    target: target
+  }, 'https://edp-cpu.github.io');
+}
 
   await stopScanner();
 }
