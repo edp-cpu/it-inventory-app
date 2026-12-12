@@ -246,13 +246,16 @@ document.getElementById('scanInput').addEventListener('keydown',e=>{
  }
 });
 
-function startCamera(){
+function startCameraFor(target){
   window.open(
-    'https://edp-cpu.github.io/it-inventory-app/scanner.html',
+    'https://edp-cpu.github.io/it-inventory-app/scanner.html?target=' + target,
     '_blank'
   );
 }
 
+function startCamera(){
+  startCameraFor('scanInput');
+}
 async function stopCamera(){
  if(scanner){
  try{await scanner.stop();scanner.clear();}
