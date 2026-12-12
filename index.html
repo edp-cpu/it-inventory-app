@@ -289,11 +289,18 @@ window.addEventListener('message', function(event) {
   if (event.origin !== 'https://edp-cpu.github.io') return;
 
   if (event.data && event.data.type === 'IT_BARCODE_SCANNED') {
-    document.getElementById('barcode').value = event.data.code;
-    alert('Barcode scan ho gaya!');
+    const target = event.data.target || 'barcode';
+    const box = document.getElementById(target);
+
+    if (box) {
+      box.value = event.data.code;
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      box.focus();
+    }
   }
 });
-render();
+  
+  render();
 </script>
 </body>
 </html>
