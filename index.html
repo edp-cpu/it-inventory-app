@@ -55,7 +55,10 @@ header{font-size:19px}
 <input id="category" placeholder="Category (Laptop, Mouse, Keyboard...)">
 <input id="assetName" placeholder="Asset Name">
 <input id="serial" placeholder="Serial Number">
-<input id="barcode" placeholder="Barcode Number (Optional)">
+<div style="display:flex;gap:8px;align-items:center">
+  <input id="search" placeholder="Search Asset, User, Barcode..." oninput="render()" style="flex:1">
+  <button onclick="startCameraFor('search')">📷 Scan</button>
+</div>
 <select id="assetStatus">
 <option value="Available">Available</option>
 <option value="Repair">Repair</option>
