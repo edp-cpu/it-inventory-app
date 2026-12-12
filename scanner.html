@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IT Inventory Barcode Scanner</title>
+<script src="https://unpkg.com/html5-qrcode"></script>
+<style>
+body{font-family:Arial;background:#edf3fa;color:#17365d;margin:0;padding:20px}
+.card{background:white;padding:20px;border-radius:12px;max-width:500px;margin:25px auto;box-shadow:0 2px 10px #ccd5e0}
+h2{text-align:center}
+button,input{width:100%;padding:14px;margin:8px 0;box-sizing:border-box;border-radius:7px;font-size:16px}
+button{background:#1765b5;color:white;border:0;font-weight:bold}
+#stop{background:#b83232}
+#result{font-size:20px;font-weight:bold;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<div class="card">
+<h2>IT INVENTORY SCANNER</h2>
+<div id="reader"></div>
+<p id="status">Camera scanner ready.</p>
+<button onclick="startScanner()">Start Camera</button>
+<button id="stop" onclick="stopScanner()">Stop Camera</button>
+<p>Scanned Barcode:</p>
+<input id="result" placeholder="Barcode will appear here" readonly>
+<button onclick="copyCode()">Copy Barcode</button>
+</div>
+
+<script>
+let scanner=null;
+let running=false;
+
+async function startScanner(){
+  const status=document.getElementById('status');
+  try{
+    if(!window.Html5Qrcode)
+      throw new Error('Scanner library load nahi hui. Internet check karein.');
+
+    if(!scanner) scanner=new Html5Qrcode('reader');
+
+    const formats=[
+      Html5QrcodeSupportedFormats.QR_CODE,
+      Html5QrcodeSupportedFormats.CODE_128,
+      Html5QrcodeSupportedFormats.CODE_39,
+      Html5QrcodeSupportedFormats.EAN_13,
+      Html5QrcodeSupportedFormats.EAN_8,
+      Html5QrcodeSupportedFormats.UPC_A,
+      Html5QrcodeSupportedFormats.UPC_E
+    ];
+
+    await scanner.start(
+      {facingMode:'environment'},
+      {fps:10,qrbox:{width:250,height:150},formatsToSupport:formats},
+      async code=>{
+        document.getElementById('result').value=code;
+        status.textContent='Barcode scanned successfully!';
+        await stopScanner();
+      }
+    );
+    running=true;
+    status.textContent='Barcode ko camera ke saamne laayein.';
+  }catch(e){
+    status.textContent='Camera Error: '+e.message;
+  }
+}
+
+async function stopScanner(){
+  if(scanner && running){
+    await scanner.stop();
+    running=false;
+  }
+}
+
+async function copyCode(){
+  const code=document.getElementById('result').value;
+  if(!code){alert('Pehle barcode scan karein.');return;}
+  try{
+    await navigator.clipboard.writeText(code);
+    alert('Barcode copied!');
+  }catch(e){
+    const field=document.getElementById('result');
+    field.readOnly=false;
+    field.select();
+    document.execCommand('copy');
+    field.readOnly=true;
+    alert('Barcode copied!');
+  }
+}
+</script>
+</body>
+</html>
