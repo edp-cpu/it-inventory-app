@@ -74,7 +74,10 @@ header{font-size:19px}
 
 <div class="card">
 <h3>Inventory List</h3>
-<input id="search" placeholder="Search Asset, User, Barcode..." oninput="render()">
+<div style="display:flex;gap:8px;align-items:center">
+  <input id="search" placeholder="Search Asset, User, Barcode..." oninput="render()" style="flex:1">
+  <button onclick="startCameraFor('search')">📷 Scan</button>
+</div>
 <button class="green" onclick="exportCSV()">Export Excel CSV</button>
 <div id="assetList"></div>
 </div>
