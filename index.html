@@ -116,6 +116,12 @@ function addAsset(){
  if(assets.some(a=>a.barcode===barcode)){
  alert('Barcode already exists');return;
  }
+  if(serial && assets.some(a =>
+  (a.serial || '').trim().toLowerCase() === serial.toLowerCase()
+)){
+  alert('Serial Number already exists!');
+  return;
+}
 
  assets.push({
  id,category,name,serial,barcode,
