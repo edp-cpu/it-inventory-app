@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IT Inventory Management</title>
+<script src="https://unpkg.com/html5-qrcode"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#edf3fa;font-family:Arial;color:#18385d}
+header{background:#123b70;color:white;padding:22px;font-size:23px;font-weight:bold}
+main{max-width:1000px;margin:auto;padding:16px}
+.card{background:white;padding:18px;border-radius:12px;margin:14px 0;box-shadow:0 2px 9px #d2dce9}
+h3{color:#174d85;margin-top:0}
+input,select,button{width:100%;padding:12px;margin:6px 0;border:1px solid #c8d6e6;border-radius:7px;font-size:15px}
+button{background:#1765b5;color:white;border:0;font-weight:bold;cursor:pointer}
+button.green{background:#16845a}
+button.red{background:#bd3434}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.stat{background:#dfedff;padding:17px;border-radius:10px}
+.stat strong{display:block;font-size:26px;color:#13569a}
+.asset{border-bottom:1px solid #ddd;padding:14px 0}
+.small{font-size:13px;color:#667}
+#reader{width:100%;max-width:450px;margin:auto}
+.hidden{display:none}
+@media(max-width:600px){
+.stats{grid-template-columns:1fr 1fr}
+header{font-size:19px}
+}
+</style>
+</head>
+<body>
+<header>IT INVENTORY MANAGEMENT</header>
+<main>
+
+<div class="stats">
+<div class="stat"><strong id="total">0</strong>Total Assets</div>
+<div class="stat"><strong id="assigned">0</strong>Assigned</div>
+<div class="stat"><strong id="available">0</strong>Available</div>
+<div class="stat"><strong id="repair">0</strong>Repair</div>
+</div>
+
+<div class="card">
+<h3>Barcode Scanner</h3>
+<input id="scanInput" placeholder="USB Scanner: Scan and Press Enter">
+<button onclick="searchBarcode()">Search Barcode</button>
+<button onclick="startCamera()">Start Mobile Camera Scanner</button>
+<button class="red" onclick="stopCamera()">Stop Camera</button>
+<div id="reader" class="hidden"></div>
+<p id="scanMessage" class="small"></p>
+</div>
+
+<div class="card">
+<h3>+ Add New IT Asset</h3>
+<input id="category" placeholder="Category (Laptop, Mouse, Keyboard...)">
+<input id="assetName" placeholder="Asset Name">
+<input id="serial" placeholder="Serial Number">
+<input id="barcode" placeholder="Barcode Number (Optional)">
+<select id="assetStatus">
+<option value="Available">Available</option>
+<option value="Repair">Repair</option>
+</select>
+<input id="notes" placeholder="Notes">
+<button onclick="addAsset()">Save Asset</button>
+</div>
+
+<div class="card">
+<h3>+ Add Employee</h3>
+<input id="empName" placeholder="Employee Name">
+<input id="department" placeholder="Department">
+<input id="email" placeholder="Email">
+<button onclick="addEmployee()">Save Employee</button>
+</div>
+
+<div class="card">
+<h3>Inventory List</h3>
+<input id="search" placeholder="Search Asset, User, Barcode..." oninput="render()">
+<button class="green" onclick="exportCSV()">Export Excel CSV</button>
+<div id="assetList"></div>
+</div>
+
+<div class="card">
+<h3>Employee List</h3>
+<div id="employeeList"></div>
+</div>
+
+</main>
+
+<script>
+let assets=JSON.parse(localStorage.getItem('itAssets')||'[]');
+let employees=JSON.parse(localStorage.getItem('itEmployees')||'[]');
+let scanner=null;
+
+function save(){
+ localStorage.setItem('itAssets',JSON.stringify(assets));
+ localStorage.setItem('itEmployees',JSON.stringify(employees));
+}
+
+function addAsset(){
+ const name=document.getElementById('assetName').value.trim();
+ const category=document.getElementById('category').value.trim();
+ const serial=document.getElementById('serial').value.trim();
+ let barcode=document.getElementById('barcode').value.trim();
+
+ if(!name||!category){alert('Enter Category and Asset Name');return;}
+
+ const id='ITA'+Date.now();
+ if(!barcode)barcode=id;
+
+ if(assets.some(a=>a.barcode===barcode)){
+ alert('Barcode already exists');return;
+ }
+
+ assets.push({
+ id,category,name,serial,barcode,
+ status:document.getElementById('assetStatus').value,
+ user:'',date:'',
+ notes:document.getElementById('notes').value
+ });
+
+ save();
+ ['category','assetName','serial','barcode','notes']
+ .forEach(x=>document.getElementById(x).value='');
+
+ render();
+ alert('Asset Saved Successfully');
+}
+
+function addEmployee(){
+ const name=document.getElementById('empName').value.trim();
+ if(!name){alert('Enter Employee Name');return;}
+
+ employees.push({
+ name,
+ department:document.getElementById('department').value,
+ email:document.getElementById('email').value
+ });
+
+ save();
+ ['empName','department','email']
+ .forEach(x=>document.getElementById(x).value='');
+ render();
+ alert('Employee Added');
+}
+
+function assign(id){
+ const user=document.getElementById('user_'+id).value;
+ if(!user){alert('Add an employee first');return;}
+
+ const a=assets.find(x=>x.id===id);
+ if(!a||a.status!=='Available')return;
+
+ a.status='Assigned';
+ a.user=user;
+ a.date=new Date().toLocaleDateString();
+ save();
+ render();
+}
+
+function returnAsset(id){
+ const a=assets.find(x=>x.id===id);
+ if(!a)return;
+ a.status='Available';
+ a.user='';
+ a.date='';
+ save();
+ render();
+}
+
+function render(){
+ const q=document.getElementById('search').value.toLowerCase();
+ const filtered=assets.filter(a=>
+ [a.id,a.name,a.category,a.serial,a.barcode,a.user]
+ .join(' ').toLowerCase().includes(q)
+ );
+
+ document.getElementById('total').textContent=assets.length;
+ document.getElementById('assigned').textContent=
+ assets.filter(a=>a.status==='Assigned').length;
+ document.getElementById('available').textContent=
+ assets.filter(a=>a.status==='Available').length;
+ document.getElementById('repair').textContent=
+ assets.filter(a=>a.status==='Repair').length;
+
+ document.getElementById('assetList').innerHTML=
+ filtered.map(a=>`
+ <div class="asset">
+ <b>${esc(a.name)}</b>
+ <div class="small">${esc(a.category)} | ${esc(a.id)}</div>
+ Serial: ${esc(a.serial||'-')}<br>
+ Barcode: ${esc(a.barcode)}<br>
+ Status: <b>${esc(a.status)}</b><br>
+ Employee: ${esc(a.user||'Not Assigned')}<br>
+ Date: ${esc(a.date||'-')}
+ ${a.status==='Available'?`
+ <select id="user_${esc(a.id)}">
+ <option value="">Select Employee</option>
+ ${employees.map(e=>`<option value="${esc(e.name)}">${esc(e.name)}</option>`).join('')}
+ </select>
+ <button onclick="assign('${esc(a.id)}')">Assign Asset</button>`:''}
+ ${a.status==='Assigned'?`
+ <button class="green" onclick="returnAsset('${esc(a.id)}')">Return Asset</button>`:''}
+ </div>`).join('')||'No Assets Found';
+
+ document.getElementById('employeeList').innerHTML=
+ employees.map(e=>`
+ <div class="asset">
+ <b>${esc(e.name)}</b>
+ <div class="small">${esc(e.department||'-')} | ${esc(e.email||'-')}</div>
+ </div>`).join('')||'No Employees Added';
+}
+
+function esc(v){
+ return String(v??'').replace(/[&<>"']/g,c=>({
+ '&':'&amp;','<':'&lt;','>':'&gt;',
+ '"':'&quot;',"'":'&#39;'
+ })[c]);
+}
+
+function searchBarcode(){
+ const code=document.getElementById('scanInput').value.trim();
+ const a=assets.find(x=>
+ x.barcode===code||x.serial===code||x.id===code
+ );
+ if(a){
+ document.getElementById('search').value=code;
+ render();
+ alert('Asset: '+a.name+
+ '\nEmployee: '+(a.user||'Not Assigned')+
+ '\nStatus: '+a.status);
+ }else{
+ alert('Barcode Not Found');
+ }
+}
+
+document.getElementById('scanInput').addEventListener('keydown',e=>{
+ if(e.key==='Enter'){
+ e.preventDefault();
+ searchBarcode();
+ }
+});
+
+async function startCamera(){
+ if(!window.Html5Qrcode){
+ alert('Scanner library load nahi hui. Internet check karein.');
+ return;
+ }
+
+ try{
+ document.getElementById('reader').classList.remove('hidden');
+ scanner=new Html5Qrcode('reader');
+
+ await scanner.start(
+ {facingMode:'environment'},
+ {fps:10,qrbox:{width:250,height:180}},
+ code=>{
+ document.getElementById('scanInput').value=code;
+ stopCamera();
+ searchBarcode();
+ },
+ ()=>{}
+ );
+ document.getElementById('scanMessage').textContent='Camera is scanning...';
+ }catch(e){
+ document.getElementById('scanMessage').textContent=String(e);
+ alert('Camera Error: '+e);
+ }
+}
+
+async function stopCamera(){
+ if(scanner){
+ try{await scanner.stop();scanner.clear();}
+ catch(e){}
+ scanner=null;
+ }
+ document.getElementById('reader').classList.add('hidden');
+}
+
+function exportCSV(){
+ const rows=[
+ ['Asset ID','Category','Asset','Serial','Barcode','Status','Employee','Date','Notes'],
+ ...assets.map(a=>[
+ a.id,a.category,a.name,a.serial,a.barcode,
+ a.status,a.user,a.date,a.notes
+ ])
+ ];
+ const csv='\uFEFF'+rows.map(r=>
+ r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')
+ ).join('\r\n');
+
+ const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
+ const url=URL.createObjectURL(blob);
+ const link=document.createElement('a');
+ link.href=url;
+ link.download='IT_Inventory_Report.csv';
+ link.click();
+ URL.revokeObjectURL(url);
+}
+
+render();
+</script>
+</body>
+</html>
