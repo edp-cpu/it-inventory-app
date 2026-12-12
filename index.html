@@ -56,8 +56,8 @@ header{font-size:19px}
 <input id="assetName" placeholder="Asset Name">
 <input id="serial" placeholder="Serial Number">
 <div style="display:flex;gap:8px;align-items:center">
-  <input id="search" placeholder="Search Asset, User, Barcode..." oninput="render()" style="flex:1">
-  <button onclick="startCameraFor('search')">📷 Scan</button>
+<input id="barcode" placeholder="Barcode Number (Optional)" style="flex:1">
+<button onclick="startCameraFor('barcode')">📷 Scan</button>
 </div>
 <select id="assetStatus">
 <option value="Available">Available</option>
