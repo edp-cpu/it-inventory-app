@@ -240,31 +240,11 @@ document.getElementById('scanInput').addEventListener('keydown',e=>{
  }
 });
 
-async function startCamera(){
- if(!window.Html5Qrcode){
- alert('Scanner library load nahi hui. Internet check karein.');
- return;
- }
-
- try{
- document.getElementById('reader').classList.remove('hidden');
- scanner=new Html5Qrcode('reader');
-
- await scanner.start(
- {facingMode:'environment'},
- {fps:10,qrbox:{width:250,height:180}},
- code=>{
- document.getElementById('scanInput').value=code;
- stopCamera();
- searchBarcode();
- },
- ()=>{}
- );
- document.getElementById('scanMessage').textContent='Camera is scanning...';
- }catch(e){
- document.getElementById('scanMessage').textContent=String(e);
- alert('Camera Error: '+e);
- }
+function startCamera(){
+  window.open(
+    'https://edp-cpu.github.io/it-inventory-app/scanner.html',
+    '_blank'
+  );
 }
 
 async function stopCamera(){
