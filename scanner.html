@@ -3,101 +3,240 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>IT Inventory Barcode Scanner</title>
+<title>IT Inventory Scanner</title>
+
 <script src="https://unpkg.com/html5-qrcode"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
 <style>
-body{font-family:Arial;background:#edf3fa;color:#17365d;margin:0;padding:20px}
-.card{background:white;padding:20px;border-radius:12px;max-width:500px;margin:25px auto;box-shadow:0 2px 10px #ccd5e0}
+*{box-sizing:border-box}
+body{font-family:Arial;background:#edf3fa;color:#17365d;margin:0;padding:15px}
+.card{background:white;padding:18px;border-radius:12px;max-width:520px;margin:15px auto;box-shadow:0 2px 10px #ccd5e0}
 h2{text-align:center}
-button,input{width:100%;padding:14px;margin:8px 0;box-sizing:border-box;border-radius:7px;font-size:16px}
+button,input,select{width:100%;padding:12px;margin:7px 0;border:1px solid #ccd5e0;border-radius:7px;font-size:15px}
 button{background:#1765b5;color:white;border:0;font-weight:bold}
-#stop{background:#b83232}
-#result{font-size:20px;font-weight:bold;overflow-wrap:anywhere}
+.red{background:#b83232}
+.green{background:#16845a}
+#reader{width:100%}
+video{width:100%;border-radius:8px;background:#111}
+#result{font-size:17px;font-weight:bold}
+.small{font-size:13px;color:#667}
+.hidden{display:none}
 </style>
 </head>
 <body>
+
 <div class="card">
 <h2>IT INVENTORY SCANNER</h2>
+
+<p id="status" class="small">Scanner ready.</p>
+
+<div id="barcodeArea">
 <div id="reader"></div>
-<p id="status">Camera scanner ready.</p>
-<button onclick="startScanner()">Start Camera</button>
-<button id="stop" onclick="stopScanner()">Stop Camera</button>
-<p>Scanned Barcode:</p>
-<input id="result" placeholder="Barcode will appear here" readonly>
-<button onclick="copyCode()">Copy Barcode</button>
+<button onclick="startBarcode()">Start Barcode Scanner</button>
+</div>
+
+<div id="ocrArea" class="hidden">
+<video id="video" autoplay playsinline></video>
+<button onclick="startOCRCamera()">Start Text Camera</button>
+<button class="green" onclick="captureText()">Capture & Read Text</button>
+<canvas id="canvas" class="hidden"></canvas>
+
+<p class="small">Recognized text - please check and correct it:</p>
+<textarea id="recognized" rows="5" placeholder="Recognized text will appear here"></textarea>
+
+<label>Detected value:</label>
+<input id="result" placeholder="Serial Number / Product Key">
+
+<button class="green" onclick="confirmText()">Confirm & Fill Box</button>
+</div>
+
+<button class="red" onclick="stopAll()">Stop Camera</button>
 </div>
 
 <script>
-let scanner=null;
+let barcodeScanner=null;
+let cameraStream=null;
 let running=false;
 
-async function startScanner(){
-  const status=document.getElementById('status');
-  try{
-    if(!window.Html5Qrcode)
-      throw new Error('Scanner library load nahi hui. Internet check karein.');
+const params=new URLSearchParams(location.search);
+const target=params.get('target') || 'barcode';
 
-    if(!scanner) scanner=new Html5Qrcode('reader');
+const ocrMode=['serial','productKey','productkey'].includes(target);
 
-    const formats=[
-      Html5QrcodeSupportedFormats.QR_CODE,
-      Html5QrcodeSupportedFormats.CODE_128,
-      Html5QrcodeSupportedFormats.CODE_39,
-      Html5QrcodeSupportedFormats.EAN_13,
-      Html5QrcodeSupportedFormats.EAN_8,
-      Html5QrcodeSupportedFormats.UPC_A,
-      Html5QrcodeSupportedFormats.UPC_E
-    ];
+if(ocrMode){
+ document.getElementById('barcodeArea').classList.add('hidden');
+ document.getElementById('ocrArea').classList.remove('hidden');
+ document.getElementById('status').textContent =
+ 'Text Scanner: Serial Number / Product Key';
+}
 
-    await scanner.start(
-      {facingMode:'environment'},
-      {fps:10,qrbox:{width:250,height:150},formatsToSupport:formats},
-     async code=>{
-  document.getElementById('result').value=code;
-  status.textContent='Barcode scanned successfully!';
+function sendToParent(code){
+ if(!code.trim()){
+  alert('Please enter a value first.');
+  return;
+ }
 
  if(window.opener){
-  const target = new URLSearchParams(window.location.search).get('target') || 'barcode';
+  window.opener.postMessage({
+   type:'IT_BARCODE_SCANNED',
+   code:code.trim(),
+   target:target
+  },'*');
 
- window.opener.postMessage(
-  {type:'IT_BARCODE_SCANNED', code:code, target:target},
-  '*'
-);
-}
-
-  await stopScanner();
+  document.getElementById('status').textContent='Value sent successfully!';
   window.close();
-}
-    );
-    running=true;
-    status.textContent='Barcode ko camera ke saamne laayein.';
-  }catch(e){
-    status.textContent='Camera Error: '+e.message;
-  }
+ }else{
+  document.getElementById('status').textContent='Parent page not found. Copy the value manually.';
+  document.getElementById('result').value=code;
+ }
 }
 
-async function stopScanner(){
-  if(scanner && running){
-    await scanner.stop();
-    running=false;
-  }
+// BARCODE SCANNER
+async function startBarcode(){
+ try{
+  if(!window.Html5Qrcode) throw new Error('Scanner library not loaded.');
+
+  if(!barcodeScanner) barcodeScanner=new Html5Qrcode('reader');
+
+  const formats=[
+   Html5QrcodeSupportedFormats.QR_CODE,
+   Html5QrcodeSupportedFormats.CODE_128,
+   Html5QrcodeSupportedFormats.CODE_39,
+   Html5QrcodeSupportedFormats.EAN_13,
+   Html5QrcodeSupportedFormats.EAN_8,
+   Html5QrcodeSupportedFormats.UPC_A,
+   Html5QrcodeSupportedFormats.UPC_E
+  ];
+
+  await barcodeScanner.start(
+   {facingMode:'environment'},
+   {fps:10,qrbox:{width:250,height:150},formatsToSupport:formats},
+   async code=>{
+    document.getElementById('status').textContent='Barcode found!';
+    await stopAll();
+    sendToParent(code);
+   }
+  );
+
+  running=true;
+  document.getElementById('status').textContent='Barcode ko camera ke saamne laayein.';
+ }catch(e){
+  document.getElementById('status').textContent='Camera Error: '+e.message;
+ }
 }
 
-async function copyCode(){
-  const code=document.getElementById('result').value;
-  if(!code){alert('Pehle barcode scan karein.');return;}
+// OCR CAMERA
+async function startOCRCamera(){
+ try{
+  await stopOCRCamera();
+
+  cameraStream=await navigator.mediaDevices.getUserMedia({
+   video:{facingMode:'environment'},
+   audio:false
+  });
+
+  const video=document.getElementById('video');
+  video.srcObject=cameraStream;
+  await video.play();
+
+  document.getElementById('status').textContent='Text ko camera mein clear rakhein.';
+ }catch(e){
+  document.getElementById('status').textContent='Camera Error: '+e.message;
+ }
+}
+
+async function captureText(){
+ const video=document.getElementById('video');
+ const canvas=document.getElementById('canvas');
+
+ if(!cameraStream || !video.videoWidth){
+  alert('Please start the camera first.');
+  return;
+ }
+
+ canvas.width=video.videoWidth;
+ canvas.height=video.videoHeight;
+
+ const ctx=canvas.getContext('2d');
+ ctx.drawImage(video,0,0,canvas.width,canvas.height);
+
+ document.getElementById('status').textContent='Reading text... Please wait.';
+
+ try{
+  const result=await Tesseract.recognize(canvas,'eng',{
+   logger:m=>{
+    if(m.status==='recognizing text'){
+     document.getElementById('status').textContent=
+      'Reading text: '+Math.round(m.progress*100)+'%';
+    }
+   }
+  });
+
+  const text=result.data.text || '';
+  document.getElementById('recognized').value=text;
+
+  const candidate=findCandidate(text,target);
+  document.getElementById('result').value=candidate;
+
+  document.getElementById('status').textContent=
+   candidate ? 'Please verify the detected value.' :
+   'Text read. Please select/correct the required value manually.';
+
+ }catch(e){
+  document.getElementById('status').textContent='OCR Error: '+e.message;
+ }
+}
+
+function findCandidate(text,target){
+ const lines=text.split(/\n/).map(x=>x.trim()).filter(Boolean);
+
+ if(target==='productKey' || target==='productkey'){
+  const keyPattern=/\b[A-Z0-9]{4,7}(?:-[A-Z0-9]{4,7}){2,5}\b/ig;
+  const matches=text.match(keyPattern);
+  return matches ? matches[0] : '';
+ }
+
+ for(let i=0;i<lines.length;i++){
+  if(/\b(serial\s*(number|no)?|s\/n|service\s*tag)\b/i.test(lines[i])){
+   const sameLine=lines[i].replace(/.*?\b(serial\s*(number|no)?|s\/n|service\s*tag)\b\s*[:#-]?\s*/i,'').trim();
+   if(sameLine.length>=4) return sameLine;
+
+   if(lines[i+1]) return lines[i+1].trim();
+  }
+ }
+
+ return '';
+}
+
+function confirmText(){
+ const value=document.getElementById('result').value.trim();
+ if(!value){
+  alert('Please check and enter the value.');
+  return;
+ }
+ stopAll().then(()=>sendToParent(value));
+}
+
+async function stopOCRCamera(){
+ if(cameraStream){
+  cameraStream.getTracks().forEach(track=>track.stop());
+  cameraStream=null;
+ }
+}
+
+async function stopAll(){
+ await stopOCRCamera();
+
+ if(barcodeScanner && running){
   try{
-    await navigator.clipboard.writeText(code);
-    alert('Barcode copied!');
-  }catch(e){
-    const field=document.getElementById('result');
-    field.readOnly=false;
-    field.select();
-    document.execCommand('copy');
-    field.readOnly=true;
-    alert('Barcode copied!');
-  }
+   await barcodeScanner.stop();
+   running=false;
+  }catch(e){}
+ }
 }
+
+window.addEventListener('beforeunload',stopAll);
 </script>
 </body>
 </html>
