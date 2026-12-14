@@ -59,11 +59,10 @@ async function startScanner(){
  if(window.opener){
   const target = new URLSearchParams(window.location.search).get('target') || 'barcode';
 
-  window.opener.postMessage({
-    type: 'IT_BARCODE_SCANNED',
-    code: code,
-    target: target
-  }, 'https://edp-cpu.github.io');
+ window.opener.postMessage(
+  {type:'IT_BARCODE_SCANNED', code:code, target:target},
+  '*'
+);
 }
 
   await stopScanner();
