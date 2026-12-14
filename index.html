@@ -221,12 +221,28 @@ function render(){
  <button class="green" onclick="returnAsset('${esc(a.id)}')">Return Asset</button>`:''}
  </div>`).join('')||'No Assets Found';
 
- document.getElementById('employeeList').innerHTML=
- employees.map(e=>`
- <div class="asset">
- <b>${esc(e.name)}</b>
- <div class="small">${esc(e.department||'-')} | ${esc(e.email||'-')}</div>
- </div>`).join('')||'No Employees Added';
+ document.getElementById('employeeList').innerHTML =
+employees.map(e=>{
+  const assignedAssets = assets
+    .filter(a => a.status === 'Assigned' && a.user === e.name)
+    .map(a => a.name);
+
+  return `
+    <div class="asset">
+      <b>${esc(e.name)}</b>
+      <div class="small">
+        ${esc(e.department || '-')} |
+        ${esc(e.email || '-')}
+      </div>
+      <div class="small">
+        <b>Assigned Assets:</b>
+        ${assignedAssets.length
+          ? assignedAssets.map(x => esc(x)).join(', ')
+          : 'No Assets Assigned'}
+      </div>
+    </div>`;
+}).join('') || 'No Employees Added';
+  
 }
 
 function esc(v){
